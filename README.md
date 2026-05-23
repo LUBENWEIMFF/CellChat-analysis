@@ -1,19 +1,19 @@
-# IGFBP5-Associated Fibroblast Cell-Cell Communication Analysis in UC
+# X gene-Associated Fibroblast Cell-Cell Communication Analysis in UC
 
-This repository contains R scripts for analyzing fibroblast-specific cell-cell communication in ulcerative colitis (UC) using single-cell RNA sequencing (scRNA-seq) data and the CellChat framework. The analysis focuses on IGFBP5-high and IGFBP5-low fibroblast subpopulations and their communication networks.
+This repository contains R scripts for analyzing fibroblast-specific cell-cell communication in ulcerative colitis (UC) using single-cell RNA sequencing (scRNA-seq) data and the CellChat framework. The analysis focuses on X gene-high and X gene-low fibroblast subpopulations and their communication networks.
 
 ---
 
 ## 📌 Overview
 
-This study aims to investigate how IGFBP5 expression in fibroblasts influences intercellular communication patterns in the UC microenvironment. We integrate scRNA-seq data with CellChat to infer ligand-receptor interactions and pathway-level signaling differences between IGFBP5-high and IGFBP5-low fibroblasts.
+This study aims to investigate how X gene expression in fibroblasts influences intercellular communication patterns in the UC microenvironment. We integrate scRNA-seq data with CellChat to infer ligand-receptor interactions and pathway-level signaling differences between X gene-high and X gene-low fibroblasts.
 
 ---
 
 ## 🧬 Key Features
 
 - Fibroblast-specific subsetting from scRNA-seq data
-- Stratification based on IGFBP5 expression (high vs low)
+- Stratification based on X gene expression (high vs low)
 - Cell-cell communication inference using CellChat
 - Identification of ligand-receptor interactions
 - Pathway-level signaling analysis (e.g., VEGF, MIF, WNT, SPP1)
