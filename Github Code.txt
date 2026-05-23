@@ -7,13 +7,13 @@ library(CellChat)
 library(Seurat)
 library(patchwork)
 
-setwd("A:/CellChat_IGFBP5_fibroblast_analysis")
+setwd("A:/CellChat_X gene_fibroblast_analysis")
 
 ############################################################
 # 1. Load data
 ############################################################
 
-pbmc <- readRDS("pbmc_IGFBP5.rds")
+pbmc <- readRDS("pbmc_X gene.rds")
 
 ############################################################
 # 2. Define fibroblast subset (IMPORTANT FIX)
@@ -23,19 +23,19 @@ pbmc <- readRDS("pbmc_IGFBP5.rds")
 pbmc <- subset(pbmc, idents = "Fibroblasts")
 
 ############################################################
-# 3. Define IGFBP5 high/low groups
+# 3. Define X gene high/low groups
 ############################################################
 
-# Ensure IGFBP5 is in RNA assay
-igfbp5.exp <- FetchData(pbmc, vars = "IGFBP5")[,1]
+# Ensure X gene is in RNA assay
+X gene.exp <- FetchData(pbmc, vars = "X gene")[,1]
 
-pbmc$IGFBP5_group <- ifelse(
-  igfbp5.exp > median(igfbp5.exp, na.rm = TRUE),
-  "IGFBP5_high",
-  "IGFBP5_low"
+pbmc$X gene_group <- ifelse(
+  X gene.exp > median(X gene.exp, na.rm = TRUE),
+  "X gene_high",
+  "X gene_low"
 )
 
-Idents(pbmc) <- pbmc$IGFBP5_group
+Idents(pbmc) <- pbmc$X gene_group
 
 labels <- Idents(pbmc)
 
