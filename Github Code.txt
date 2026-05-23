@@ -1,0 +1,253 @@
+library(limma)
+library(NMF)
+library(ggplot2)
+library(ggalluvial)
+library(svglite)
+library(CellChat)
+library(Seurat)
+library(patchwork)
+
+setwd("A:/CellChat_IGFBP5_fibroblast_analysis")
+
+############################################################
+# 1. Load data
+############################################################
+
+pbmc <- readRDS("pbmc_IGFBP5.rds")
+
+############################################################
+# 2. Define fibroblast subset (IMPORTANT FIX)
+############################################################
+
+# adjust this if your annotation name differs
+pbmc <- subset(pbmc, idents = "Fibroblasts")
+
+############################################################
+# 3. Define IGFBP5 high/low groups
+############################################################
+
+# Ensure IGFBP5 is in RNA assay
+igfbp5.exp <- FetchData(pbmc, vars = "IGFBP5")[,1]
+
+pbmc$IGFBP5_group <- ifelse(
+  igfbp5.exp > median(igfbp5.exp, na.rm = TRUE),
+  "IGFBP5_high",
+  "IGFBP5_low"
+)
+
+Idents(pbmc) <- pbmc$IGFBP5_group
+
+labels <- Idents(pbmc)
+
+meta <- data.frame(labels = labels, row.names = colnames(pbmc))
+
+############################################################
+# 4. Create CellChat object
+############################################################
+
+expMatrix <- pbmc[["RNA"]]$data
+
+cellchat <- createCellChat(object = expMatrix,
+                           meta = meta,
+                           group.by = "labels")
+
+cellchat <- setIdent(cellchat, ident.use = "labels")
+
+groupSize <- as.numeric(table(cellchat@idents))
+
+############################################################
+# 5. Load ligand-receptor database
+############################################################
+
+CellChatDB <- CellChatDB.human
+CellChatDB.use <- subsetDB(CellChatDB, search = "Secreted Signaling")
+cellchat@DB <- CellChatDB.use
+
+############################################################
+# 6. Preprocessing
+############################################################
+
+cellchat <- subsetData(cellchat)
+cellchat <- identifyOverExpressedGenes(cellchat)
+cellchat <- identifyOverExpressedInteractions(cellchat)
+
+############################################################
+# 7. Compute communication probability
+############################################################
+
+cellchat <- computeCommunProb(cellchat)
+
+# Filter low cell-number interactions
+cellchat <- filterCommunication(cellchat, min.cells = 10)
+
+df.net <- subsetCommunication(cellchat)
+write.table(df.net,
+            file = "COMM02.communication_network.xls",
+            sep = "\t", row.names = FALSE, quote = FALSE)
+
+############################################################
+# 8. Pathway-level inference
+############################################################
+
+cellchat <- computeCommunProbPathway(cellchat)
+cellchat <- aggregateNet(cellchat)
+
+############################################################
+# 9. Global network visualization
+############################################################
+
+pdf("COMM03.interaction_count.pdf", 7, 6)
+netVisual_circle(cellchat@net$count,
+                 vertex.weight = groupSize,
+                 weight.scale = TRUE,
+                 label.edge = FALSE,
+                 title.name = "Number of interactions")
+dev.off()
+
+pdf("COMM04.interaction_strength.pdf", 7, 6)
+netVisual_circle(cellchat@net$weight,
+                 vertex.weight = groupSize,
+                 weight.scale = TRUE,
+                 label.edge = FALSE,
+                 title.name = "Interaction strength")
+dev.off()
+
+############################################################
+# 10. Cell-type specific visualization
+############################################################
+
+weight_mat <- cellchat@net$weight
+
+pdf("COMM05.single_cell_networks.pdf", 9, 7)
+
+par(mfrow = c(2, 3), mgp = c(0, 0, 0), xpd = TRUE)
+
+for (cel in unique(cellchat@idents)) {
+
+  cir_mat <- matrix(0,
+                    nrow = nrow(weight_mat),
+                    ncol = ncol(weight_mat),
+                    dimnames = dimnames(weight_mat))
+
+  cir_mat[cel, ] <- weight_mat[cel, ]
+
+  netVisual_circle(cir_mat,
+                   vertex.weight = groupSize,
+                   weight.scale = TRUE,
+                   edge.weight.max = max(weight_mat),
+                   vertex.label.cex = 0.8,
+                   title.name = cel)
+}
+
+dev.off()
+
+############################################################
+# 11. Bubble plot
+############################################################
+
+pdf("COMM06.bubble_plot.pdf", 9.5, 6)
+netVisual_bubble(cellchat, remove.isolate = FALSE, angle.x = 45)
+dev.off()
+
+############################################################
+# 12. Pathway-specific analysis
+############################################################
+
+cellchat@netP$pathways
+
+pathways.show <- "VEGF"   # change to MIF / WNT / SPP1 as needed
+
+############################################################
+# 13. Circle plot
+############################################################
+
+pdf(paste0("COMM08.", pathways.show, ".circle.pdf"), 8, 6)
+netVisual_aggregate(cellchat,
+                     signaling = pathways.show,
+                     layout = "circle",
+                     vertex.size = groupSize)
+dev.off()
+
+############################################################
+# 14. Hierarchy plot
+############################################################
+
+pdf(paste0("COMM09.", pathways.show, ".hierarchy.pdf"), 12, 6)
+netVisual_aggregate(cellchat,
+                     signaling = pathways.show,
+                     layout = "hierarchy",
+                     vertex.receiver = seq(1, 4),
+                     vertex.size = groupSize)
+dev.off()
+
+############################################################
+# 15. Heatmap
+############################################################
+
+pdf(paste0("COMM10.", pathways.show, ".heatmap.pdf"), 8, 6)
+netVisual_heatmap(cellchat,
+                  signaling = pathways.show,
+                  color.heatmap = "Reds",
+                  measure = "weight")
+dev.off()
+
+############################################################
+# 16. Signaling role analysis
+############################################################
+
+pdf(paste0("COMM11.", pathways.show, ".role.pdf"), 6, 5)
+cellchat <- netAnalysis_computeCentrality(cellchat, slot.name = "netP")
+
+netAnalysis_signalingRole_network(cellchat,
+                                  signaling = pathways.show,
+                                  width = 8,
+                                  height = 5,
+                                  font.size = 12)
+dev.off()
+
+############################################################
+# 17. Contribution analysis
+############################################################
+
+pdf(paste0("COMM12.", pathways.show, ".contribution.pdf"), 8, 6)
+netAnalysis_contribution(cellchat, signaling = pathways.show)
+dev.off()
+
+############################################################
+# 18. Gene expression
+############################################################
+
+pdf(paste0("COMM13.", pathways.show, ".gene_expression.pdf"), 8, 6)
+plotGeneExpression(cellchat, signaling = pathways.show)
+dev.off()
+
+############################################################
+# 19. Ligand-receptor extraction
+############################################################
+
+pairLR <- extractEnrichedLR(cellchat,
+                            signaling = pathways.show,
+                            geneLR.return = FALSE)
+
+pdf(paste0("COMM14.", pathways.show, ".LR_pairs.pdf"), 9, 8)
+netVisual_individual(cellchat,
+                     signaling = pathways.show,
+                     pairLR.use = pairLR[1],
+                     layout = "circle")
+dev.off()
+
+############################################################
+# 20. Loop LR pairs
+############################################################
+
+for (i in 1:nrow(pairLR)) {
+
+  pdf(paste0("COMM15.", pathways.show, "_pair_", i, ".pdf"), 8, 6)
+
+  netVisual_individual(cellchat,
+                       signaling = pathways.show,
+                       pairLR.use = pairLR[i, ],
+                       layout = "chord")
+
+  dev.off()
+}
